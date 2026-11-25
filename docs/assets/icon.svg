@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">SqlLinqer</title>
+  <defs>
+    <ellipse id="r1" cx="128" cy="83" rx="76" ry="34"/>
+    <ellipse id="r2" cx="128" cy="128" rx="76" ry="34"/>
+    <ellipse id="r3" cx="128" cy="173" rx="76" ry="34"/>
+    <clipPath id="gapA"><rect x="148" y="76" width="66" height="56"/></clipPath>
+    <clipPath id="inkA"><rect x="146" y="74" width="70" height="60"/></clipPath>
+    <clipPath id="gapB"><rect x="42" y="124" width="66" height="54"/></clipPath>
+    <clipPath id="inkB"><rect x="40" y="122" width="70" height="58"/></clipPath>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="#101828"/>
+  <g fill="none">
+    <use href="#r3" stroke="#fb7185" stroke-width="14"/>
+    <use href="#r2" stroke="#101828" stroke-width="22"/>
+    <use href="#r2" stroke="#fbbf24" stroke-width="14"/>
+    <use href="#r1" stroke="#101828" stroke-width="22"/>
+    <use href="#r1" stroke="#2dd4bf" stroke-width="14"/>
+    <use href="#r2" stroke="#101828" stroke-width="22" clip-path="url(#gapA)"/>
+    <use href="#r2" stroke="#fbbf24" stroke-width="14" clip-path="url(#inkA)"/>
+    <use href="#r3" stroke="#101828" stroke-width="22" clip-path="url(#gapB)"/>
+    <use href="#r3" stroke="#fb7185" stroke-width="14" clip-path="url(#inkB)"/>
+  </g>
+</svg>
