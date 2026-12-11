@@ -44,6 +44,25 @@ internal static class ReusableTvpChecks
                     foreach (var command in db.Executed.Where(c => c.CommandText.Contains("sp_getapplock")))
                         SqlLinqer.Tests.SqlServer.LocalChecks.Parse(command.CommandText);
                 });
+            foreach (bool reuse in new[] { true, false }) foreach (bool callerTransaction in new[] { false, true })
+                test($"TVP inserts accept a factory that returns open connections, {flavor}, async={asynchronous}, reuse={reuse}, caller transaction={callerTransaction}", () =>
+                {
+                    var db = new FakeDatabase(); var connector = Connector(db, flavor);
+                    connector.OpenOnCreate = true; connector.Options.ReuseTvpTypes = reuse;
+                    using var connection = (FakeConnection)connector.CreateConnection();
+                    using var transaction = callerTransaction ? (FakeTransaction)connection.BeginTransaction() : null;
+                    var query = new InsertQuery<IdOnly>().InsertAuto(new IdOnly { Id = 7 });
+                    var response = asynchronous ? query.ExecuteTvpAsync(connector, transaction).GetAwaiter().GetResult() : query.ExecuteTvp(connector, transaction);
+                    Check(response.State == ResponseState.Valid && response.Result == 1, response.Error?.ToString());
+                    var write = db.Executed.Single(c => c.CommandText.StartsWith("INSERT INTO"));
+                    if (callerTransaction)
+                    {
+                        Check(write.UsedTransaction == transaction, "The write left the caller's transaction");
+                        Check(transaction.Commits == 0 && transaction.Rollbacks == 0 && !transaction.IsDisposed, "SqlLinqer completed the caller's transaction");
+                    }
+                    Check(db.Connections.Where(c => c != connection).All(c => c.IsDisposed) && !connection.IsDisposed,
+                        "Connections SqlLinqer created were leaked, or the caller's connection was disposed");
+                });
             test($"TVP lease configuration rejects invalid durations before writes, {flavor}, async={asynchronous}", () =>
             {
                 foreach (var duration in new[] { TimeSpan.Zero, TimeSpan.FromSeconds(-1), TimeSpan.FromDays(366) })

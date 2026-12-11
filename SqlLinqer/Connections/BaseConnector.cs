@@ -50,9 +50,10 @@ namespace SqlLinqer.Connections
         }
 
         /// <summary>
-        /// Creates a fresh provider connection. A caller using it directly owns opening, closing, and disposal.
+        /// Creates a fresh provider connection, which may already be open. A caller using it directly owns opening, closing, and disposal.
+        /// SqlLinqer opens a connection it creates only when the connection is not already open.
         /// </summary>
-        /// <returns>A new provider connection configured for the database.</returns>
+        /// <returns>A new provider connection configured for the database, unopened or open.</returns>
         public abstract DbConnection CreateConnection();
 
         /// <summary>

@@ -50,7 +50,12 @@ namespace SqlLinqer.Connections
             using (var management = caller == null ? null : CreateConnection())
             {
                 var connection = management ?? target;
-                if (management != null) { connection.Open(); ChangeTvpDatabase(connection, target.Database); }
+                if (management != null)
+                {
+                    // A factory may return an open connection, for example one opened under impersonation.
+                    if (connection.State != ConnectionState.Open) connection.Open();
+                    ChangeTvpDatabase(connection, target.Database);
+                }
                 if (CleanupDue(connection, type.Schema))
                 {
                     // Opportunistic maintenance must not turn a valid write into a failure. Inner commands still report errors to the observer.
@@ -89,7 +94,11 @@ namespace SqlLinqer.Connections
             using (var management = caller == null ? null : CreateConnection())
             {
                 var connection = management ?? target;
-                if (management != null) { await connection.OpenAsync(token).ConfigureAwait(false); ChangeTvpDatabase(connection, target.Database); }
+                if (management != null)
+                {
+                    if (connection.State != ConnectionState.Open) await connection.OpenAsync(token).ConfigureAwait(false);
+                    ChangeTvpDatabase(connection, target.Database);
+                }
                 if (CleanupDue(connection, type.Schema))
                 {
                     try { await CleanupTvpOnConnectionAsync(connection, type.Schema, token, timeout).ConfigureAwait(false); }

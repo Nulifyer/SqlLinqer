@@ -122,6 +122,31 @@ Do not return a shared connection or a connection owned by another scope.
 For several operations on a caller-owned connection, supply a transaction from that connection.
 Without a transaction, use [`connector.OnConnection(connection)`](../execution/transactions.md#keep-several-queries-on-one-connection).
 
+The factory may open the connection before returning it, and the connector then uses it as it is.
+Do this when a connection must open in a particular context, such as Windows integrated security under an impersonated account:
+
+```csharp
+var impersonatedConnector = new ConnectionFactoryConnector(
+    () => impersonation.Run(() =>
+    {
+        var connection = new SqlConnection(connectionString);
+        try
+        {
+            connection.Open();
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }),
+    DbFlavor.SqlServer,
+    options);
+```
+
+Here, `impersonation.Run` is your application's code that runs a delegate under the service account. Every connection SqlLinqer requests comes from the factory, including the separate connections TVP inserts use for type management, so all of them open under that account.
+
 Configure provider properties in the factory when connections need authentication callbacks or application-managed credentials:
 
 ```csharp
@@ -244,6 +269,6 @@ services.AddSqlLinqer(
     DbFlavor.PostgreSql);
 ```
 
-Factory and configuration delegates resolve dependencies from the root service provider. Use singleton dependencies, and keep configuration unchanged after startup. Each factory invocation must return a fresh connection. SqlLinqer disposes those connections; the application or DI container owns the data source and its disposal. Queries supplied a caller transaction use its connection and leave its lifetime to the caller.
+Factory and configuration delegates resolve dependencies from the root service provider. Use singleton dependencies, and keep configuration unchanged after startup. Each factory invocation must return a fresh connection, unopened or already open. SqlLinqer disposes those connections; the application or DI container owns the data source and its disposal. Queries supplied a caller transaction use its connection and leave its lifetime to the caller.
 
 The [minimal API sample](../../samples/SqlLinqer.MinimalApi/README.md) combines registration, response helpers, filtering, paging, and streaming against a temporary SQLite database.

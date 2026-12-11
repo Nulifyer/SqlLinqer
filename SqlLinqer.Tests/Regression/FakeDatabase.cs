@@ -36,10 +36,14 @@ internal sealed class FakeConnector(FakeDatabase database, DbFlavor flavor = DbF
     : BaseConnector(flavor, new ConnectorOptions { })
 {
     public int Created { get; private set; }
+    // Some factories open the connection themselves, for example inside an impersonation scope.
+    public bool OpenOnCreate { get; set; }
     public override DbConnection CreateConnection()
     {
         Created++;
-        return new FakeConnection(database);
+        var connection = new FakeConnection(database);
+        if (OpenOnCreate) connection.Open();
+        return connection;
     }
 }
 
@@ -64,8 +68,15 @@ internal sealed class FakeConnection : DbConnection
     public override string ServerVersion => "1";
     public override ConnectionState State => _state;
     public override void ChangeDatabase(string name) { }
+    // Providers reject opening a connection that is already open.
+    private void RequireClosed()
+    {
+        if (_state == ConnectionState.Open)
+            throw new InvalidOperationException("The connection was not closed. The connection's current state is open.");
+    }
     public override void Open()
     {
+        RequireClosed();
         DatabaseState.ThrowIf("open");
         _state = ConnectionState.Open;
     }
@@ -73,6 +84,7 @@ internal sealed class FakeConnection : DbConnection
     {
         await Task.Yield();
         cancellationToken.ThrowIfCancellationRequested();
+        RequireClosed();
         DatabaseState.AsyncOpens++;
         DatabaseState.LastOpenToken = cancellationToken;
         DatabaseState.ThrowIf("open");

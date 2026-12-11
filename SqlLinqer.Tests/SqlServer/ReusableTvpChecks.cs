@@ -140,6 +140,27 @@ internal static class ReusableTvpChecks
                     Require(response.State == ResponseState.Error && Rows() == before + 1 && Types().Single().TypeId == original.TypeId,
                         "Failed request removed the shared type or committed rows");
                 });
+                // An app that must open connections under impersonation opens them in the factory.
+                Case($"reusable TVPs in a caller transaction accept a factory that returns open connections, async={asynchronous}", () =>
+                {
+                    var opened = new ConnectionFactoryConnector(() =>
+                    {
+                        var created = new SqlConnection(settings);
+                        try { created.Open(); return created; }
+                        catch { created.Dispose(); throw; }
+                    }, flavor, new ConnectorOptions { DefaultSchema = schema, ReusableTvpSchema = schema, CommandTimeout = TimeSpan.FromSeconds(30) });
+                    int before = Rows();
+                    for (int i = 0; i < 2; i++)
+                    {
+                        // The first insert provisions the type cold; the second reuses it.
+                        using var tx = connection.BeginTransaction();
+                        var query = Insert(schema, 410 + i);
+                        Require(Valid(asynchronous ? query.ExecuteTvpAsync(opened, tx).GetAwaiter().GetResult() : query.ExecuteTvp(opened, tx)) == 1
+                            && tx.Connection == connection, "Caller ownership differs");
+                        tx.Commit();
+                    }
+                    Require(Rows() == before + 2 && Types().Count == 1, "Inserts were lost or provisioning repeated");
+                });
             }
             Case("reusable cold starts work with one pool slot and coalesce concurrent requests", () =>
             {
