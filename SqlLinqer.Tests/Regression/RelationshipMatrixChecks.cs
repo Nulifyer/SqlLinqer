@@ -312,6 +312,19 @@ internal static class RelationshipMatrixChecks
         IEnumerable<int> Expect(Func<int, bool> match) => people.Keys.Where(match);
         SelectQuery<MatrixPerson> Query() => RelationshipMatrixChecks.Query(connector, people);
 
+        test("relationship matrix: person root and one-to-one ordering place missing values like SQL Server", () =>
+        {
+            var errors = new List<string>();
+            foreach (var dir in new[] { SqlDir.ASC, SqlDir.DESC })
+            {
+                var byName = new SelectQuery<MatrixPerson>(schema).SelectRootColumns().OrderBy(x => x.Name, dir).ThenBy(x => x.Id, SqlDir.ASC);
+                CompareOrder(errors, $"Name {dir}", people.Keys, k => Person(k).Name, dir, () => Keys(connector, people, byName));
+                var byManager = new SelectQuery<MatrixPerson>(schema).SelectRootColumns().OrderBy(x => x.Manager.Name, dir).ThenBy(x => x.Id, SqlDir.ASC);
+                CompareOrder(errors, $"Manager.Name {dir}", people.Keys, k => Person(Person(k).ManagerId)?.Name, dir, () => Keys(connector, people, byManager));
+            }
+            Report(errors);
+        });
+
         test("relationship matrix: person combined filters through one and two relationships", () =>
         {
             var errors = new List<string>();
@@ -438,12 +451,11 @@ internal static class RelationshipMatrixChecks
         var valued = keys.Where(k => sortKey(k) != null);
         var expected = (dir == SqlDir.ASC ? valued.OrderBy(sortKey, StringComparer.Ordinal) : valued.OrderByDescending(sortKey, StringComparer.Ordinal))
             .ThenBy(k => k).ToList();
+        // Every provider follows SQL Server: rows without a value come first ascending and last descending.
         var missing = keys.Where(k => sortKey(k) == null).Order().ToList();
-        var withValues = actual.Where(k => sortKey(k) != null).ToList();
-        var withoutValues = actual.Where(k => sortKey(k) == null).ToList();
-        bool block = actual.Take(withoutValues.Count).All(k => sortKey(k) == null) || actual.Skip(actual.Count - withoutValues.Count).All(k => sortKey(k) == null);
-        if (!withValues.SequenceEqual(expected) || !withoutValues.Order().SequenceEqual(missing) || !block)
-            errors.Add($"{label}: expected {Set(expected)} with {Set(missing)} first or last, got {Set(actual)}");
+        expected = dir == SqlDir.ASC ? missing.Concat(expected).ToList() : expected.Concat(missing).ToList();
+        if (!actual.SequenceEqual(expected))
+            errors.Add($"{label}: expected {Set(expected)}, got {Set(actual)}");
     }
 
     private static void Report(List<string> errors)

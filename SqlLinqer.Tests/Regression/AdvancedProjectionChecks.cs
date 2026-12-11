@@ -99,7 +99,8 @@ internal static class AdvancedProjectionChecks
                 }).OrderBy(x => x.Main.Manager.Manager.Name, SqlDir.DESC)
                     .ThenBy(x => x.Other.Name, SqlDir.DESC).ThenBy(x => x.Id, SqlDir.ASC).Page(1, 2);
                 var rows = ComplexRelationshipChecks.Read(query, connector, mode);
-                int[] expected = connector.DbFlavor == DbFlavor.PostgreSql ? new[] { 3, 2, 1 } : new[] { 1, 2, 3 };
+                // Every provider sorts NULL last when descending, as SQL Server does.
+                int[] expected = [1, 2, 3];
                 Check(rows.Select(x => x.Id).SequenceEqual(expected.Take(2)), "Nested ordering changed root rows or alias resolution");
                 var page = query.ExecuteWithTotalCount(connector);
                 Check(page.State == ResponseState.Valid && page.TotalResults == 3 && page.Result.Count == 2,

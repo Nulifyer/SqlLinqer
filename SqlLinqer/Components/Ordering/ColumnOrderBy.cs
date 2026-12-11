@@ -29,7 +29,7 @@ namespace SqlLinqer.Components.Ordering
             if (query.IsPredicateSubQuery && query.Selects.TryGet(Column.Alias) == null)
             {
                 query.Joins.AddTable(Column.Table);
-                return $"{Column.Render(flavor)} {Dir.GetDescription()}";
+                return $"{Column.Render(flavor)} {Dir.Render(flavor)}";
             }
 
             switch (flavor)
@@ -41,10 +41,10 @@ namespace SqlLinqer.Components.Ordering
                         var selected = query.Selects.TryGet(Column.Alias);
                         if (selected == null)
                             throw new InvalidOperationException($"No selected expression matches ordering column '{Column.Alias}'.");
-                        return $"{selected.Render(query, parameters, flavor, false)} {Dir.GetDescription()}";
+                        return $"{selected.Render(query, parameters, flavor, false)} {Dir.Render(flavor)}";
                     }
                     query.Joins.AddTable(Column.Table);
-                    return $"{Column.Render(flavor)} {Dir.GetDescription()}";
+                    return $"{Column.Render(flavor)} {Dir.Render(flavor)}";
                 case DbFlavor.DuckDb:
                 case DbFlavor.PostgreSql:
                 case DbFlavor.MySql:
@@ -52,10 +52,10 @@ namespace SqlLinqer.Components.Ordering
                     string staement = flavor == DbFlavor.DuckDb
                         ? parameters.FindExpression(selectStatement) ?? selectStatement.Render(query, parameters, flavor, false)
                         : selectStatement.Render(query, parameters, flavor, false);
-                    return $"{staement} {Dir.GetDescription()}";
+                    return $"{staement} {Dir.Render(flavor)}";
                 case DbFlavor.SqlServer:
                 case DbFlavor.AzureSql:
-                    return $"{Column.Alias.DbWrap(flavor)} {Dir.GetDescription()}";
+                    return $"{Column.Alias.DbWrap(flavor)} {Dir.Render(flavor)}";
                 default:
                     throw new NotSupportedException($"The {nameof(SqlLinqer.DbFlavor)} {flavor} is not supported by {nameof(ColumnOrderBy)}.{nameof(Render)}");
             }

@@ -230,7 +230,7 @@ namespace SqlLinqer.Compilation
             public override string Render(SelectQuery query, ParameterCollection parameters, DbFlavor flavor, bool includeAlias)
             {
                 string expression = Order.Render(query, parameters, flavor);
-                expression = expression.Substring(0, expression.Length - Order.Dir.GetDescription().Length).TrimEnd();
+                expression = expression.Substring(0, expression.Length - Order.Dir.Render(flavor).Length).TrimEnd();
                 return expression + (includeAlias ? " AS " + alias.DbWrap(flavor) : "");
             }
             public override IEnumerable<string> RenderForGroupBy(SelectQuery query, ParameterCollection parameters, DbFlavor flavor)
@@ -300,13 +300,13 @@ namespace SqlLinqer.Compilation
             {
                 if (order is ColumnOrderBy column)
                 {
-                    orders.Add((node.Hidden.TryGetValue(column.Column.UUID, out string alias) ? Field(source, alias) : node.Columns.OfType<SelectColumn>().FirstOrDefault(c => c.Column.UUID == column.Column.UUID) is SelectColumn selected ? Field(source, selected.Alias) : node.Query.Selects.TryGet(column.Column.Alias) != null ? Field(source, column.Column.Alias) : column.Column.Render(flavor)) + " " + column.Dir.GetDescription());
+                    orders.Add((node.Hidden.TryGetValue(column.Column.UUID, out string alias) ? Field(source, alias) : node.Columns.OfType<SelectColumn>().FirstOrDefault(c => c.Column.UUID == column.Column.UUID) is SelectColumn selected ? Field(source, selected.Alias) : node.Query.Selects.TryGet(column.Column.Alias) != null ? Field(source, column.Column.Alias) : column.Column.Render(flavor)) + " " + column.Dir.Render(flavor));
                 }
-                else if (order is ProjectionOrderBy projection) orders.Add(Field(source, projection.Alias) + " ASC");
+                else if (order is ProjectionOrderBy projection) orders.Add(Field(source, projection.Alias) + " " + SqlDir.ASC.Render(flavor));
                 else if (order is SubQueryOrderBy related)
                 {
                     string alias = node.Query.Selects.GetAll().OfType<NativeOrderKey>().Single(k => ReferenceEquals(k.Order, related)).Alias;
-                    orders.Add(Field(source, alias) + " " + related.Dir.GetDescription());
+                    orders.Add(Field(source, alias) + " " + related.Dir.Render(flavor));
                 }
                 else throw new Unsupported("Unsupported native ordering expression.");
             }

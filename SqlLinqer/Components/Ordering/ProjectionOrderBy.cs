@@ -1,3 +1,4 @@
+using SqlLinqer.Extensions.EnumExtensions;
 using SqlLinqer.Components.Render;
 using SqlLinqer.Extensions.StringExtensions;
 using SqlLinqer.Queries.Core;
@@ -12,6 +13,6 @@ namespace SqlLinqer.Components.Ordering
         internal ProjectionOrderBy(string alias) { _alias = alias; }
 
         public string Render(SelectQuery query, ParameterCollection parameters, DbFlavor flavor)
-            => _alias.DbWrap(flavor) + " ASC";
+            => _alias.DbWrap(flavor) + " " + SqlDir.ASC.Render(flavor);
     }
 }

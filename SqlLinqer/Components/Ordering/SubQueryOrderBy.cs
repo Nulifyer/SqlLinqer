@@ -52,7 +52,7 @@ namespace SqlLinqer.Components.Ordering
             sub_query.Selects.AddStatement(new SelectFuncStatement(func, "__sqlinqer_order_value", Column));
             // render and build order by
             string rendered = sub_query.RenderRows(parameters, flavor);
-            return $"({rendered}) {Dir.GetDescription()}";
+            return $"({rendered}) {Dir.Render(flavor)}";
         }
     }
 }

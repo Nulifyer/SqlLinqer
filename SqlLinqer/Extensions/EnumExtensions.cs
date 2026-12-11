@@ -19,5 +19,23 @@ namespace SqlLinqer.Extensions.EnumExtensions
             var attr = member.GetCustomAttribute<DescriptionAttribute>();
             return attr?.Description ?? value.ToString();
         }
+
+        /// <summary>
+        /// Renders a sort direction that places NULL before every value when ascending and after
+        /// every value when descending, as SQL Server, MySQL and SQLite do. PostgreSQL and DuckDB
+        /// sort NULL the other way unless told.
+        /// </summary>
+        internal static string Render(this SqlDir dir, DbFlavor flavor)
+        {
+            string direction = dir.GetDescription();
+            switch (flavor)
+            {
+                case DbFlavor.PostgreSql:
+                case DbFlavor.DuckDb:
+                    return direction + (dir == SqlDir.DESC ? " NULLS LAST" : " NULLS FIRST");
+                default:
+                    return direction;
+            }
+        }
     }
 }

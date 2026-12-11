@@ -53,7 +53,10 @@ internal static class QueryChecks
             var page = new SelectQuery<Person>().SelectAuto().Where(x => x.Children.First().Name, "a", SqlOp.EQ).Top(1).ExecuteWithTotalCount(connector);
             Expect(Result(page).Single().Id == 100 && page.TotalResults == 1, "Relationship count failed");
             var ordered = Result(new SelectQuery<Person>().SelectRootColumns().OrderBy(x => x.Children.First().Name, SqlDir.ASC).Execute(connector));
-            Expect(ordered.First().Id == 100, "Related ordering failed");
+            // Only person 100 has children; people without any sort first ascending and last descending, as on SQL Server.
+            Expect(ordered.Last().Id == 100 && ordered.Count > 1, "Related ordering failed");
+            var descending = Result(new SelectQuery<Person>().SelectRootColumns().OrderBy(x => x.Children.First().Name, SqlDir.DESC).Execute(connector));
+            Expect(descending.First().Id == 100, "Related descending ordering failed");
         });
         Test("direct Render flavor, connector, existing collection and repeated dialect rendering", () =>
         {

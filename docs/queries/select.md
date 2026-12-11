@@ -62,6 +62,10 @@ var relatedQuery = User.BeginSelect(connector)
     .ThenBy(x => x.Name, SqlDir.ASC);
 ```
 
+Every database sorts NULL as SQL Server does: first in ascending order and last in descending order.
+A parent with no row in an ordered relationship sorts as NULL.
+Through a collection, ascending order uses each parent's smallest related value, and descending order uses its largest.
+
 See [sync and async execution](../execution/sync-and-async.md) for asynchronous methods and cancellation.
 See [SQL inspection and query reuse](sql-and-query-reuse.md) to inspect generated SQL or keep a query definition for reuse.
 

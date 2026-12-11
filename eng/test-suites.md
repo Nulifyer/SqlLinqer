@@ -87,7 +87,7 @@ The paths cover:
 Every path is filtered with equality, inequality, `IS NULL`, `IS NOT NULL`, `LIKE`, `NOT LIKE`, `IN`, and `NOT IN`, using every name in the fixture.
 It is also ordered by its smallest and largest related value, and paged with a total count.
 A positive filter matches a parent when any related row matches. A negated filter matches a parent when no related row matches the positive form.
-Databases place a missing sort value first or last, so ordering checks require parents without a value to form one block at either end.
+Parents without a value must sort first ascending and last descending on every database, as on SQL Server.
 Direct and nested collections are selected with buffered sync, buffered async, and streamed reads.
 Further checks combine filters with `AND` and `OR`, compare two columns, and page, order, and use `DISTINCT` on a selected bidirectional collection.
 
