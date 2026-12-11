@@ -52,7 +52,8 @@ internal static class LiveSuite
             run(name, action);
         }
         Live(engine + " engine identity", () => Require(connection.State == ConnectionState.Open, "Connection is not open"));
-        TemporarySuite(connection, connector, Live);
+        if (!TestReport.Focused)
+            TemporarySuite(connection, connector, Live);
         if (tempOnly)
             Console.WriteLine("SKIP live DDL suite: --temp-only omits TVPs, stored procedures and cross-connection transaction tests.");
         else
@@ -284,109 +285,119 @@ internal static class LiveSuite
         int TypeCount() => Scalar(connection, $"SELECT COUNT(*) FROM sys.table_types WHERE schema_id = SCHEMA_ID(N'{schema}')");
         int RowCount() => Scalar(connection, $"SELECT COUNT(*) FROM [{schema}].[Rows]");
         InsertQuery<ScopedRow> Insert(params ScopedRow[] rows) => new InsertQuery<ScopedRow>(schema).InsertAuto(rows);
+        // A focused run still needs the schema, so setup and cleanup run whatever the filter is.
+        void Fixture(string name, Action action)
+        {
+            if (TestReport.Focused) { CurrentCheck = name; action(); }
+            else live(name, action);
+        }
         try
         {
-            live("unique test schema type table and procedures", () =>
+            Fixture("unique test schema type table and procedures", () =>
             {
                 NonQuery(connection, $"CREATE SCHEMA [{schema}]"); created = true;
                 NonQuery(connection, ScopedTableSetup(schema));
                 NonQuery(connection, TableProcedure(schema));
                 NonQuery(connection, IdsProcedure(schema));
             });
-            live("owned transactions commit and rollback failed batches", () =>
+            if (!TestReport.Focused)
             {
-                Require(Valid(Insert(new ScopedRow { Name = "committed", Amount = 1 }).Execute(connector)) == 1 && RowCount() == 1, "Owned commit failed");
-                var failed = connector.ExecuteNonQuery(new RenderedQuery($"INSERT INTO [{schema}].[Rows] (Name, Amount) VALUES (N'before error', 2); THROW 51002, 'intentional test failure', 1;"));
-                Require(failed.State == ResponseState.Error && RowCount() == 1, "Owned batch failure did not roll back");
-            });
-            CallableChecks.RunLive(connector, connection, live);
-            live("existing table type procedure input and caller transaction", () =>
-            {
-                using var ids = new DataTable(); ids.Columns.Add("Id", typeof(int));
-                ids.Rows.Add(Scalar(connection, $"SELECT TOP (1) Id FROM [{schema}].[Rows] ORDER BY Id"));
-                using var transaction = connection.BeginTransaction();
-                var rows = Valid(new ReadIdsCall().Execute(new ReadIdsInput { Ids = ids }, connector, transaction));
-                Require(rows.Single().Name == "committed" && transaction.Connection == connection,
-                    "Existing table type input or caller ownership differs");
-                transaction.Rollback();
-            });
-            live("TVP insert identity keys nullable decimal and type cleanup", () =>
-            {
-                int beforeTypes = TypeCount();
-                var result = new InsertWithPrimaryKeyQuery<ScopedRow, int>(schema).InsertAuto(new[]
+                live("owned transactions commit and rollback failed batches", () =>
                 {
-                    new ScopedRow { Name = "TVP 雪", Amount = 2.125m, Optional = null },
-                    new ScopedRow { Name = null, Amount = 3, Optional = 17 },
-                }).ExecuteTvp(connector);
-                Require(Valid(result) == 2 && result.TouchedPrimaryKeys.Distinct().Count() == 2 && RowCount() == 3
-                    && TypeCount() == beforeTypes, "TVP keys/count/type cleanup differs");
-                var rows = Valid(new SelectQuery<ScopedRow>(schema).SelectRootColumns().Where(x => x.Id, result.TouchedPrimaryKeys, SqlArrayOp.IN)
-                    .OrderBy(x => x.Id, SqlDir.ASC).Execute(connector));
-                var named = rows.Single(x => x.Name == "TVP 雪");
-                var unnamed = rows.Single(x => x.Name == null);
-                Require(named.Optional == null && named.Amount == 2.125m && unnamed.Optional == 17, "TVP values differ");
-            });
-            live("TVP output rows use one owned transaction", () =>
-            {
-                int beforeTypes = TypeCount();
-                using var rows = Valid(Insert(new ScopedRow { Name = "output", Amount = 4 }).Output(x => x.Id).Output(x => x.Name).ExecuteTvpWithOutput(connector));
-                Require(rows.Rows.Count == 1 && Convert.ToInt32(rows.Rows[0]["Id"]) > 0
-                    && (string)rows.Rows[0]["Name"] == "output" && TypeCount() == beforeTypes, "TVP output/type cleanup differs");
-            });
-            live("TVP caller ownership rollback and failure cleanup", () =>
-            {
-                int beforeRows = RowCount(), beforeTypes = TypeCount();
-                using (var tx = connection.BeginTransaction())
+                    Require(Valid(Insert(new ScopedRow { Name = "committed", Amount = 1 }).Execute(connector)) == 1 && RowCount() == 1, "Owned commit failed");
+                    var failed = connector.ExecuteNonQuery(new RenderedQuery($"INSERT INTO [{schema}].[Rows] (Name, Amount) VALUES (N'before error', 2); THROW 51002, 'intentional test failure', 1;"));
+                    Require(failed.State == ResponseState.Error && RowCount() == 1, "Owned batch failure did not roll back");
+                });
+                CallableChecks.RunLive(connector, connection, live);
+                live("existing table type procedure input and caller transaction", () =>
                 {
-                    Require(Valid(Insert(new ScopedRow { Name = "caller", Amount = 5 }).ExecuteTvp(connector, tx)) == 1, "Caller TVP failed");
-                    using var output = Valid(Insert(new ScopedRow { Name = "caller output", Amount = 6 }).Output(x => x.Id).ExecuteTvpWithOutput(connector, tx));
-                    Require(output.Rows.Count == 1 && tx.Connection == connection
-                        && Scalar(connection, $"SELECT COUNT(*) FROM [{schema}].[Rows]", tx) == beforeRows + 2, "Caller TVP ownership differs");
+                    using var ids = new DataTable(); ids.Columns.Add("Id", typeof(int));
+                    ids.Rows.Add(Scalar(connection, $"SELECT TOP (1) Id FROM [{schema}].[Rows] ORDER BY Id"));
+                    using var transaction = connection.BeginTransaction();
+                    var rows = Valid(new ReadIdsCall().Execute(new ReadIdsInput { Ids = ids }, connector, transaction));
+                    Require(rows.Single().Name == "committed" && transaction.Connection == connection,
+                        "Existing table type input or caller ownership differs");
+                    transaction.Rollback();
+                });
+                live("TVP insert identity keys nullable decimal and type cleanup", () =>
+                {
+                    int beforeTypes = TypeCount();
+                    var result = new InsertWithPrimaryKeyQuery<ScopedRow, int>(schema).InsertAuto(new[]
+                    {
+                        new ScopedRow { Name = "TVP 雪", Amount = 2.125m, Optional = null },
+                        new ScopedRow { Name = null, Amount = 3, Optional = 17 },
+                    }).ExecuteTvp(connector);
+                    Require(Valid(result) == 2 && result.TouchedPrimaryKeys.Distinct().Count() == 2 && RowCount() == 3
+                        && TypeCount() == beforeTypes, "TVP keys/count/type cleanup differs");
+                    var rows = Valid(new SelectQuery<ScopedRow>(schema).SelectRootColumns().Where(x => x.Id, result.TouchedPrimaryKeys, SqlArrayOp.IN)
+                        .OrderBy(x => x.Id, SqlDir.ASC).Execute(connector));
+                    var named = rows.Single(x => x.Name == "TVP 雪");
+                    var unnamed = rows.Single(x => x.Name == null);
+                    Require(named.Optional == null && named.Amount == 2.125m && unnamed.Optional == 17, "TVP values differ");
+                });
+                live("TVP output rows use one owned transaction", () =>
+                {
+                    int beforeTypes = TypeCount();
+                    using var rows = Valid(Insert(new ScopedRow { Name = "output", Amount = 4 }).Output(x => x.Id).Output(x => x.Name).ExecuteTvpWithOutput(connector));
+                    Require(rows.Rows.Count == 1 && Convert.ToInt32(rows.Rows[0]["Id"]) > 0
+                        && (string)rows.Rows[0]["Name"] == "output" && TypeCount() == beforeTypes, "TVP output/type cleanup differs");
+                });
+                live("TVP caller ownership rollback and failure cleanup", () =>
+                {
+                    int beforeRows = RowCount(), beforeTypes = TypeCount();
+                    using (var tx = connection.BeginTransaction())
+                    {
+                        Require(Valid(Insert(new ScopedRow { Name = "caller", Amount = 5 }).ExecuteTvp(connector, tx)) == 1, "Caller TVP failed");
+                        using var output = Valid(Insert(new ScopedRow { Name = "caller output", Amount = 6 }).Output(x => x.Id).ExecuteTvpWithOutput(connector, tx));
+                        Require(output.Rows.Count == 1 && tx.Connection == connection
+                            && Scalar(connection, $"SELECT COUNT(*) FROM [{schema}].[Rows]", tx) == beforeRows + 2, "Caller TVP ownership differs");
+                        tx.Rollback();
+                    }
+                    Require(RowCount() == beforeRows && TypeCount() == beforeTypes, "Caller TVP rollback differs");
+                    var failed = Insert(new ScopedRow { Name = "invalid", Amount = -1 }).ExecuteTvp(connector);
+                    Require(failed.State == ResponseState.Error && RowCount() == beforeRows && TypeCount() == beforeTypes, "Failed TVP leaked rows/type");
+                    var failedOutput = Insert(new ScopedRow { Amount = -2 }).Output(x => x.Id).ExecuteTvpWithOutput(connector);
+                    Require(failedOutput.State == ResponseState.Error && RowCount() == beforeRows && TypeCount() == beforeTypes, "Failed TVP output leaked rows/type");
+                    using (var tx = connection.BeginTransaction())
+                    {
+                        var callerFailure = Insert(new ScopedRow { Amount = -3 }).ExecuteTvp(connector, tx);
+                        Require(callerFailure.State == ResponseState.Error && tx.Connection == connection, "Caller TVP failure lost ownership");
+                        tx.Rollback();
+                    }
+                    Require(RowCount() == beforeRows && TypeCount() == beforeTypes, "Failed caller TVP rollback leaked type");
+                });
+                live("stored procedure ordinary rows explicit NULL and TVP execution", () =>
+                {
+                    var selected = Valid(new ReadRowsCall().Execute(new ReadRowsInput { MinId = 0, Name = new SqlLinqer.Modeling.SqlArgument<string>(null) }, connector));
+                    Require(selected.Count == 4 && selected[0].Name == "committed", "Procedure row mapping differs");
+                    using var ids = new DataTable(); ids.Columns.Add("Id", typeof(int));
+                    foreach (var row in selected) ids.Rows.Add(row.Id);
+                    using var tx = connection.BeginTransaction();
+                    var rows = Valid(new ReadIdsCall().Execute(new ReadIdsInput { Ids = ids }, connector, tx));
+                    Require(rows.Count == 4 && rows.Any(x => x.Name == null) && tx.Connection == connection, "Procedure TVP/caller ownership differs");
                     tx.Rollback();
-                }
-                Require(RowCount() == beforeRows && TypeCount() == beforeTypes, "Caller TVP rollback differs");
-                var failed = Insert(new ScopedRow { Name = "invalid", Amount = -1 }).ExecuteTvp(connector);
-                Require(failed.State == ResponseState.Error && RowCount() == beforeRows && TypeCount() == beforeTypes, "Failed TVP leaked rows/type");
-                var failedOutput = Insert(new ScopedRow { Amount = -2 }).Output(x => x.Id).ExecuteTvpWithOutput(connector);
-                Require(failedOutput.State == ResponseState.Error && RowCount() == beforeRows && TypeCount() == beforeTypes, "Failed TVP output leaked rows/type");
-                using (var tx = connection.BeginTransaction())
-                {
-                    var callerFailure = Insert(new ScopedRow { Amount = -3 }).ExecuteTvp(connector, tx);
-                    Require(callerFailure.State == ResponseState.Error && tx.Connection == connection, "Caller TVP failure lost ownership");
-                    tx.Rollback();
-                }
-                Require(RowCount() == beforeRows && TypeCount() == beforeTypes, "Failed caller TVP rollback leaked type");
-            });
-            live("stored procedure ordinary rows explicit NULL and TVP execution", () =>
-            {
-                var selected = Valid(new ReadRowsCall().Execute(new ReadRowsInput { MinId = 0, Name = new SqlLinqer.Modeling.SqlArgument<string>(null) }, connector));
-                Require(selected.Count == 4 && selected[0].Name == "committed", "Procedure row mapping differs");
-                using var ids = new DataTable(); ids.Columns.Add("Id", typeof(int));
-                foreach (var row in selected) ids.Rows.Add(row.Id);
-                using var tx = connection.BeginTransaction();
-                var rows = Valid(new ReadIdsCall().Execute(new ReadIdsInput { Ids = ids }, connector, tx));
-                Require(rows.Count == 4 && rows.Any(x => x.Name == null) && tx.Connection == connection, "Procedure TVP/caller ownership differs");
-                tx.Rollback();
-                ids.Clear();
-                Require(Valid(new ReadIdsCall().Execute(new ReadIdsInput { Ids = ids }, connector)).Count == 0, "Empty procedure TVP differs");
-            });
-            TvpChecks.RunLive(connector, connection, connectionString, schema, live);
-            ReusableTvpChecks.RunLive(connection, connectionString, schema, connector.DbFlavor, live);
-            TvpLeaseChecks.RunLive(connection, connectionString, schema, connector.DbFlavor, live);
+                    ids.Clear();
+                    Require(Valid(new ReadIdsCall().Execute(new ReadIdsInput { Ids = ids }, connector)).Count == 0, "Empty procedure TVP differs");
+                });
+                TvpChecks.RunLive(connector, connection, connectionString, schema, live);
+                ReusableTvpChecks.RunLive(connection, connectionString, schema, connector.DbFlavor, live);
+                TvpLeaseChecks.RunLive(connection, connectionString, schema, connector.DbFlavor, live);
+            }
             CurrentCheck = "SQL JSON contract fixture setup";
             SqlLinqer.Tests.Regression.SqlModelContractChecks.Run(connector, live);
-            live("owned truncate commits", () =>
-            {
-                Valid(new TruncateQuery<ScopedRow>(schema).Execute(connector));
-                Require(RowCount() == 0, "Owned truncate failed");
-            });
+            if (!TestReport.Focused)
+                live("owned truncate commits", () =>
+                {
+                    Valid(new TruncateQuery<ScopedRow>(schema).Execute(connector));
+                    Require(RowCount() == 0, "Owned truncate failed");
+                });
         }
         finally
         {
             if (created)
             {
                 string previousCheck = CurrentCheck;
-                live("unique schema and all test objects cleaned up", () =>
+                Fixture("unique schema and all test objects cleaned up", () =>
                 {
                     NonQuery(connection, ScopedCleanup(schema));
                     Require(Scalar(connection, $"SELECT COUNT(*) FROM sys.schemas WHERE name = N'{schema}'") == 0, "Schema cleanup failed");

@@ -23,12 +23,48 @@ internal static class SqlServerSuite
         }
         void Local(string name, Action run)
         {
+            if (!TestReport.Selected("local " + name)) return;
             try { run(); localPassed++; Console.WriteLine("PASS local " + name); }
-            catch (Exception error) { localFailed++; Console.Error.WriteLine("FAIL local " + name + ": " + error); }
+            catch (Exception error) { localFailed++; TestReport.Failed("local " + name, error); Console.Error.WriteLine("FAIL local " + name + ": " + error); }
         }
+        // A failed live check is reported and the run continues, so one failure does not hide the
+        // checks after it. Checks that build on an earlier one can fail with it.
         void Live(string name, Action run)
         {
-            run(); livePassed++; Console.WriteLine("PASS live " + name);
+            if (!TestReport.Selected("live " + name)) return;
+            try { run(); livePassed++; Console.WriteLine("PASS live " + name); }
+            catch (Exception error)
+            {
+                liveFailed++;
+                string description = DescribeLiveFailure(error, name);
+                TestReport.Failed("live " + name, description);
+                Console.Error.WriteLine(description);
+            }
+        }
+        // Never log SQL text, connection strings, provider messages, identity details or tokens.
+        // A test assertion's own message is shown only when no database exception is involved.
+        string DescribeLiveFailure(Exception error, string check)
+        {
+            SqlException sqlError = null;
+            bool databaseError = false;
+            var exceptionKinds = new List<string>();
+            for (var cause = error; cause != null; cause = cause.InnerException)
+            {
+                exceptionKinds.Add(cause.GetType().Name);
+                if (cause is SqlException sql) sqlError ??= sql;
+                if (cause is System.Data.Common.DbException) databaseError = true;
+            }
+            var fixtureFrame = new System.Diagnostics.StackTrace(error, true).GetFrames()?
+                .FirstOrDefault(frame => frame.GetMethod()?.DeclaringType == typeof(LiveSuite)
+                    || frame.GetMethod()?.DeclaringType?.DeclaringType == typeof(LiveSuite));
+            var origin = new System.Diagnostics.StackTrace(error.GetBaseException(), true).GetFrames()?
+                .Take(4).Select(frame => $"{frame.GetMethod()?.DeclaringType?.FullName}.{frame.GetMethod()?.Name}:{frame.GetFileLineNumber()}");
+            return $"FAIL live {engine} check '{check}': {error.GetType().Name}" +
+                (databaseError ? "" : $": {error.Message}") +
+                $"; exception types={string.Join(" -> ", exceptionKinds)}" +
+                (sqlError == null ? "" : $"; SqlException Number={sqlError.Number}, State={sqlError.State}, Class={sqlError.Class}") +
+                (fixtureFrame == null ? "" : $"; fixture line={fixtureFrame.GetFileLineNumber()}") +
+                (origin == null ? "" : $"; origin={string.Join(" -> ", origin)}");
         }
 
         foreach (string authentication in new[] { "Sql Password", "Active Directory Default", "Active Directory Interactive", "Active Directory Managed Identity" })
@@ -83,7 +119,7 @@ internal static class SqlServerSuite
         else if (string.IsNullOrWhiteSpace(liveConnectionString))
         {
             Console.WriteLine($"SKIP live {engine}: {connectionVariable} is not set. No live {engine} validation performed.");
-            if (requireLive) { liveFailed++; Console.Error.WriteLine($"FAIL required live {engine} endpoint is absent."); }
+            if (requireLive) { liveFailed++; TestReport.Failed("live endpoint", $"{connectionVariable} is not set"); Console.Error.WriteLine($"FAIL required live {engine} endpoint is absent."); }
         }
         else if (localFailed == 0)
         {
@@ -93,25 +129,11 @@ internal static class SqlServerSuite
             }
             catch (Exception error)
             {
+                // Setup outside a named check stops the live run.
                 liveFailed++;
-                // Never log SQL text, connection strings, provider messages, identity details or tokens.
-                SqlException sqlError = null;
-                var exceptionKinds = new List<string>();
-                for (var cause = error; cause != null; cause = cause.InnerException)
-                {
-                    exceptionKinds.Add(cause.GetType().Name);
-                    if (cause is SqlException sql) sqlError ??= sql;
-                }
-                var fixtureFrame = new System.Diagnostics.StackTrace(error, true).GetFrames()?
-                    .FirstOrDefault(frame => frame.GetMethod()?.DeclaringType == typeof(LiveSuite)
-                        || frame.GetMethod()?.DeclaringType?.DeclaringType == typeof(LiveSuite));
-                var origin = new System.Diagnostics.StackTrace(error.GetBaseException(), true).GetFrames()?
-                    .Take(4).Select(frame => $"{frame.GetMethod()?.DeclaringType?.FullName}.{frame.GetMethod()?.Name}:{frame.GetFileLineNumber()}");
-                Console.Error.WriteLine($"FAIL live {engine} check '{LiveSuite.CurrentCheck}': {error.GetType().Name}" +
-                    $"; exception types={string.Join(" -> ", exceptionKinds)}" +
-                    (sqlError == null ? "" : $"; SqlException Number={sqlError.Number}, State={sqlError.State}, Class={sqlError.Class}") +
-                    (fixtureFrame == null ? "" : $"; fixture line={fixtureFrame.GetFileLineNumber()}") +
-                    (origin == null ? "" : $"; origin={string.Join(" -> ", origin)}"));
+                string description = DescribeLiveFailure(error, LiveSuite.CurrentCheck);
+                TestReport.Failed("live " + LiveSuite.CurrentCheck, description);
+                Console.Error.WriteLine(description);
             }
         }
         else Console.WriteLine($"SKIP live {engine}: local provider tests failed.");

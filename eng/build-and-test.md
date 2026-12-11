@@ -30,7 +30,8 @@ Failures remain nonzero, including live database and cleanup failures.
 Direct Azure SQL testing is optional and uses the same shared server fixtures.
 
 `dotnet run --project SqlLinqer.Tests` runs local regression, SQLite, DuckDB, and offline provider checks without server connections.
-Use `-- --suite regression`, `sqlite`, `duckdb`, `sql-server`, or `integration` for focused checks.
+Use `-- --suite regression`, `sqlite`, `duckdb`, `sql-server`, or `integration` for focused checks, and `--filter <text>` to run only checks whose names contain the text.
+Pass the same options to the container runner after `--`, for example `bash TestDBs/test-containers.sh -- --filter "relationship matrix"`.
 The two compatibility test programs require the employee database described in their connection settings.
 
 ## Adoption integrations and sample

@@ -35,6 +35,7 @@ internal static class ScaleSuite
 
         void Test(string provider, string name, Action action)
         {
+            if (!TestReport.Selected($"{provider}: {name}")) return;
             try
             {
                 action();
@@ -44,6 +45,7 @@ internal static class ScaleSuite
             catch (Exception error)
             {
                 checks.Add(new(provider, name, false, error.ToString()));
+                TestReport.Failed($"{provider}: {name}", error);
                 Console.Error.WriteLine($"FAIL {provider}: {name}\n{error}");
             }
         }

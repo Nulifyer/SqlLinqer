@@ -3,11 +3,15 @@ set -euo pipefail
 
 usage() {
     cat <<'HELP'
-Usage: bash TestDBs/test-containers.sh [--engine docker|podman] [--sudo] [--host]
+Usage: bash TestDBs/test-containers.sh [--engine docker|podman] [--sudo] [--host] [-- test options]
 
 Build once, start disposable PostgreSQL, MySQL, and SQL Server databases,
 then run every suite through the shared SqlLinqer.Tests executable.
 Containers and their anonymous volumes are removed after success or failure.
+
+Options after -- go to the test executable, which always receives --all:
+  bash TestDBs/test-containers.sh -- --filter "relationship matrix"
+  bash TestDBs/test-containers.sh -- --suite integration --suite sql-server
 
 Tests run in a .NET container on the databases' isolated network by default.
 --host publishes random localhost ports and runs tests on the host instead.
@@ -22,6 +26,7 @@ HELP
 runtime=""
 use_sudo=false
 containerized=true
+test_args=()
 while (($#)); do
     case "$1" in
         --engine)
@@ -31,6 +36,7 @@ while (($#)); do
         --containerized) containerized=true; shift ;;
         --host) containerized=false; shift ;;
         --help|-h) usage; exit 0 ;;
+        --) shift; test_args=("$@"); break ;;
         *) usage >&2; exit 2 ;;
     esac
 done
@@ -154,7 +160,7 @@ fi
 export SQLLINQER_TEST_POSTGRES="Host=127.0.0.1;Port=${postgres_address##*:};Database=$database_name;Username=sqllinqer;Password=$database_password;Timeout=3;GSS Encryption Mode=Disable"
 export SQLLINQER_TEST_MYSQL="Server=127.0.0.1;Port=${mysql_address##*:};Database=$database_name;User ID=sqllinqer;Password=$database_password;Connection Timeout=3;SslMode=Disabled;AllowPublicKeyRetrieval=True"
 export SQLLINQER_TEST_SQLSERVER="Server=127.0.0.1,${sqlserver_address##*:};Database=$database_name;User ID=sa;Password=$database_password;Encrypt=true;TrustServerCertificate=true;Connect Timeout=5;ConnectRetryCount=0"
-printf 'Running the full suite. Results: %s\n' "$result_log"
+printf 'Running the tests. Results: %s\n' "$result_log"
 if "$containerized"; then
     cat > "$task_work/runner.env" <<ENV
 SQLLINQER_TEST_POSTGRES=$SQLLINQER_TEST_POSTGRES
@@ -166,7 +172,7 @@ ENV
         --user "$(id -u):$(id -g)" --env-file "$task_work/runner.env" \
         --volume "$task_repo/SqlLinqer.Tests/bin/Debug/net10.0:/app:ro" \
         "${SQLLINQER_RUNTIME_IMAGE:-mcr.microsoft.com/dotnet/runtime:10.0}" \
-        dotnet /app/SqlLinqer.Tests.dll --all 2>&1 | tee "$result_log"
+        dotnet /app/SqlLinqer.Tests.dll --all "${test_args[@]}" 2>&1 | tee "$result_log"
 else
-    dotnet run --no-build --project "$task_repo/SqlLinqer.Tests/SqlLinqer.Tests.csproj" -- --all 2>&1 | tee "$result_log"
+    dotnet run --no-build --project "$task_repo/SqlLinqer.Tests/SqlLinqer.Tests.csproj" -- --all "${test_args[@]}" 2>&1 | tee "$result_log"
 fi

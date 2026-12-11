@@ -15,8 +15,9 @@ internal static class SqliteSuite
         int passed = 0, failed = 0;
         void Test(string name, Action action)
         {
+            if (!TestReport.Selected(name)) return;
             try { action(); passed++; Console.WriteLine($"PASS {name}"); }
-            catch (Exception e) { failed++; Console.WriteLine($"FAIL {name}\n{e}"); }
+            catch (Exception e) { failed++; TestReport.Failed(name, e); Console.WriteLine($"FAIL {name}\n{e}"); }
         }
         var file = Path.Combine(Path.GetTempPath(), $"sqllinqer-{Guid.NewGuid():N}.db");
         try
@@ -66,34 +67,40 @@ internal static class SqliteSuite
                     Amount = 1234567890.123456789m,
                     Bytes = [0, 1, 127, 255]
                 };
-                Test($"{label}: connector preserves provider timeout and connection string", () =>
+                if (!TestReport.Focused)
                 {
-                    using var copy = (SqliteConnection)connector.CreateConnection();
-                    Expect(copy.DefaultTimeout == 4);
-                    Expect(!copy.ConnectionString.Contains("Connect Timeout", StringComparison.OrdinalIgnoreCase));
-                });
-                WriteChecks.Insert(connector, item, label, Test);
-                MappingChecks.Run(connector, keeper, item, label, Test);
-                QueryChecks.Run(connector, keeper, item, label, Test);
-                RelationshipChecks.Run(connector, keeper, label, Test);
-                WriteChecks.UpdateAndDelete(connector, keeper, item, label, Test);
+                    Test($"{label}: connector preserves provider timeout and connection string", () =>
+                    {
+                        using var copy = (SqliteConnection)connector.CreateConnection();
+                        Expect(copy.DefaultTimeout == 4);
+                        Expect(!copy.ConnectionString.Contains("Connect Timeout", StringComparison.OrdinalIgnoreCase));
+                    });
+                    WriteChecks.Insert(connector, item, label, Test);
+                    MappingChecks.Run(connector, keeper, item, label, Test);
+                    QueryChecks.Run(connector, keeper, item, label, Test);
+                    RelationshipChecks.Run(connector, keeper, label, Test);
+                    WriteChecks.UpdateAndDelete(connector, keeper, item, label, Test);
+                }
                 SqlLinqer.Tests.Regression.CompatibleDatabaseTests.Run(connector, (name, action) => Test($"{label}: {name}", action));
                 SqlLinqer.Tests.Regression.SqlModelContractChecks.Run(connector, (name, action) => Test($"{label}: {name}", action));
-                Test($"{label}: attached schema remains qualified and missing schemas fail", () =>
+                if (!TestReport.Focused)
                 {
-                    using var transaction = keeper.BeginTransaction();
-                    Result(connector.ExecuteNonQuery(new RenderedQuery("ATTACH DATABASE ':memory:' AS attached; CREATE TABLE attached.categories (Id INTEGER PRIMARY KEY, Name TEXT); INSERT INTO attached.categories VALUES (9,'attached');"), transaction));
-                    var query = new SelectQuery<Category>("attached").SelectRootColumns();
-                    Expect(query.Render(DbFlavor.Sqlite).Text.Contains("\"attached\".\"categories\""));
-                    Expect(Result(query.Execute(connector, transaction)).Single().Name == "attached");
-                    Expect(new SelectQuery<Category>("missing").SelectRootColumns().Execute(connector, transaction).State == ResponseState.Error);
-                    var updated = new UpdateWithPrimaryKeyQuery<Category, int>("attached").Update(x => x.Name, "changed").Where(x => x.Id, 9, SqlOp.EQ).Execute(connector, transaction);
-                    Expect(Result(updated) == 1 && updated.TouchedPrimaryKeys.Single() == 9);
-                    var deleted = new DeleteWithPrimaryKeyQuery<Category, int>("attached").Where(x => x.Id, 9, SqlOp.EQ).Execute(connector, transaction);
-                    Expect(Result(deleted) == 1 && deleted.TouchedPrimaryKeys.Single() == 9);
-                    Expect(Result(new SelectQuery<Category>("main").SelectRootColumns().Execute(connector, transaction)).Single().Name == "group");
-                    transaction.Rollback();
-                });
+                    Test($"{label}: attached schema remains qualified and missing schemas fail", () =>
+                    {
+                        using var transaction = keeper.BeginTransaction();
+                        Result(connector.ExecuteNonQuery(new RenderedQuery("ATTACH DATABASE ':memory:' AS attached; CREATE TABLE attached.categories (Id INTEGER PRIMARY KEY, Name TEXT); INSERT INTO attached.categories VALUES (9,'attached');"), transaction));
+                        var query = new SelectQuery<Category>("attached").SelectRootColumns();
+                        Expect(query.Render(DbFlavor.Sqlite).Text.Contains("\"attached\".\"categories\""));
+                        Expect(Result(query.Execute(connector, transaction)).Single().Name == "attached");
+                        Expect(new SelectQuery<Category>("missing").SelectRootColumns().Execute(connector, transaction).State == ResponseState.Error);
+                        var updated = new UpdateWithPrimaryKeyQuery<Category, int>("attached").Update(x => x.Name, "changed").Where(x => x.Id, 9, SqlOp.EQ).Execute(connector, transaction);
+                        Expect(Result(updated) == 1 && updated.TouchedPrimaryKeys.Single() == 9);
+                        var deleted = new DeleteWithPrimaryKeyQuery<Category, int>("attached").Where(x => x.Id, 9, SqlOp.EQ).Execute(connector, transaction);
+                        Expect(Result(deleted) == 1 && deleted.TouchedPrimaryKeys.Single() == 9);
+                        Expect(Result(new SelectQuery<Category>("main").SelectRootColumns().Execute(connector, transaction)).Single().Name == "group");
+                        transaction.Rollback();
+                    });
+                }
             }
         }
         finally { SqliteConnection.ClearAllPools(); File.Delete(file); }

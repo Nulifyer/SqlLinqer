@@ -50,6 +50,7 @@ internal static class IntegrationSuite
             SqlLinqer.Default.Connector = connector;
             void Test(string name, Action run)
             {
+                if (!TestReport.Selected($"{flavor}: {name}")) return;
                 try
                 {
                     database.Reset();
@@ -60,6 +61,7 @@ internal static class IntegrationSuite
                 catch (Exception error)
                 {
                     failed++;
+                    TestReport.Failed($"{flavor}: {name}", error);
                     Console.Error.WriteLine($"FAIL {flavor}: {name}\n{error}");
                 }
             }

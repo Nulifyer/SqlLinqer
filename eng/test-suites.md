@@ -10,6 +10,8 @@ This is the main test entry point. It builds the shared .NET 10 executable once,
 The tests run together in a .NET container on an isolated network, without published ports.
 The runner saves one result log, reports each suite, and removes all test containers and anonymous volumes on success or failure.
 Any failing suite produces a nonzero exit code. Later suites still run after an earlier suite fails.
+Every run ends with a summary: each suite's result and time, then every failed check with its suite, engine and first error line.
+A full run takes about 16 minutes.
 Separate live Azure SQL validation is optional.
 
 The full run includes:
@@ -36,6 +38,16 @@ bash TestDBs/test-containers.sh --engine podman
 bash TestDBs/test-containers.sh --host
 ```
 
+Options after `--` go to the test executable, which always receives `--all`.
+Use them to run part of the suite against every database:
+
+```sh
+# Every check whose name contains the text, on every engine:
+bash TestDBs/test-containers.sh -- --filter "relationship matrix"
+# Only the PostgreSQL, MySQL, and live SQL Server suites:
+bash TestDBs/test-containers.sh -- --suite integration --suite sql-server
+```
+
 Only container commands use sudo. `--containerized` explicitly selects the default isolated execution mode.
 Override `SQLLINQER_POSTGRES_IMAGE`, `SQLLINQER_MYSQL_IMAGE`, `SQLLINQER_SQLSERVER_IMAGE`, or `SQLLINQER_RUNTIME_IMAGE` to select another image.
 SQL Server images must include `sqlcmd`.
@@ -50,12 +62,17 @@ dotnet run --project SqlLinqer.Tests
 # Select one suite or repeat --suite:
 dotnet run --project SqlLinqer.Tests -- --suite regression
 dotnet run --project SqlLinqer.Tests -- --suite sqlite --suite duckdb
+# Only checks whose names contain the text, ignoring case:
+dotnet run --project SqlLinqer.Tests -- --suite sqlite --suite duckdb --filter "relationship matrix"
 dotnet run --project SqlLinqer.Tests -- --suite sql-server
 dotnet run -c Release --project SqlLinqer.Tests -- --suite scale --rows 1000 --iterations 1
 dotnet run --project SqlLinqer.Tests -- --help
 ```
 
 The default includes regression, SQLite, DuckDB, and offline SQL Server/Azure SQL provider/parser checks. Scale checks require explicit selection or `--all`.
+With `--filter`, regression and integration checks are filtered by name.
+The SQLite, DuckDB, and live SQL Server suites skip their own checks, because those build on one another, and filter only the shared checks, which set up their own tables.
+Live SQL Server still creates and removes its test schema.
 `--suite sql-server` uses the same fixtures for both flavors; there is no separate Azure suite.
 Suite code lives in `Regression`, `Sqlite`, `DuckDb`, `SqlServer`, `Integration`, and `Scale`.
 SQLite and DuckDB share `Regression/CompatibleDatabaseTests.cs`.
@@ -71,6 +88,7 @@ Check groups receive the connector and any shared fixture values explicitly. Kee
 It includes `RawSqlProviderChecks`, `SessionConnectionProviderChecks`, `UpsertProviderChecks`, `SelectTerminalProviderChecks`, `FilteredAggregateProviderChecks`, and `ServerTimeProviderChecks`.
 Each check creates and drops its own table. The matching `*RegressionTests` files check rendered SQL for every dialect without a database.
 The SQL Server live checks run only with `--live` or `--require-live`.
+A failed live check is reported and the run continues. Its log line omits SQL text and provider messages.
 
 ## Relationship matrix
 

@@ -1,3 +1,4 @@
+using SqlLinqer.Tests;
 using SqlLinqer.Tests.SqlServer;
 using SqlLinqer.Tests.DuckDb;
 using SqlLinqer.Tests.Integration;
@@ -15,9 +16,12 @@ if (args.Length > 0 && args[0] == "--profile-layer") return SqlLinqer.Tests.Perf
 const string usage = """
     Usage: dotnet run --project SqlLinqer.Tests -- [options]
 
-      --all                   Run every suite and require all database endpoints.
+      --all                   Require every database endpoint and live check. Runs every suite
+                              unless --suite selects some.
       --suite <name>           Run regression, sqlite, duckdb, sql-server, integration, or scale.
                               Repeat to select multiple suites. Default: local checks without scale.
+      --filter <text>          Run only checks whose names contain the text, ignoring case.
+                              Database suites then run only their shared checks.
       --azure                 Use an Azure endpoint for the shared SQL Server suite.
       --live                  Enable optional live SQL Server or Azure SQL checks.
       --require-live          Fail if a selected SQL Server/Azure SQL endpoint is absent.
@@ -41,6 +45,7 @@ bool live = false, requireLive = false, tempOnly = false;
 bool all = false, azure = false;
 bool benchmark = false, benchmarkOnly = false;
 string error = null;
+string filter = null;
 int rows = 10000, iterations = 3;
 string resultsPath = null;
 bool scaleOptions = false;
@@ -57,7 +62,12 @@ for (int i = 0; i < args.Length; i++)
                 error = "--suite requires regression, sqlite, duckdb, sql-server, integration, or scale.";
             else selected.Add(args[i]);
             break;
-        case "--all": all = true; live = true; requireLive = true; break;
+        case "--all": all = true; break;
+        case "--filter":
+            if (++i == args.Length || string.IsNullOrWhiteSpace(args[i]))
+                error = "--filter requires the text to match.";
+            else filter = args[i];
+            break;
         case "--azure": azure = true; break;
         case "--live": live = true; break;
         case "--require-live": live = true; requireLive = true; break;
@@ -84,10 +94,12 @@ for (int i = 0; i < args.Length; i++)
     }
     if (error != null) break;
 }
-if (all) selected.UnionWith(available);
+if (all && selected.Count == 0) selected.UnionWith(available);
 else if (selected.Count == 0)
     selected.UnionWith(benchmarkOnly ? ["regression"] : available[..4]);
 if (all && tempOnly) error = "--all cannot be combined with --temp-only.";
+// --all requires live SQL Server checks whenever that suite runs.
+if (all && selected.Contains("sql-server")) { live = true; requireLive = true; }
 if (scaleOptions && !selected.Contains("scale")) error = "Scale options require --suite scale or --all.";
 if (tempOnly && !live) error = "--temp-only requires --live or --require-live.";
 if ((live || azure) && !selected.Contains("sql-server"))
@@ -108,6 +120,7 @@ if (benchmarkOnly)
     return 0;
 }
 
+TestReport.Filter = filter;
 int failed = 0;
 foreach (string suite in available.Where(selected.Contains))
 {
@@ -116,7 +129,7 @@ foreach (string suite in available.Where(selected.Contains))
     int result;
     try
     {
-        result = suite switch
+        result = TestReport.RunSuite(suite, () => suite switch
         {
             "regression" => RegressionSuite.Run(benchmark),
             "sqlite" => SqliteSuite.Run(),
@@ -126,11 +139,12 @@ foreach (string suite in available.Where(selected.Contains))
             "integration" => IntegrationSuite.Run(),
             "scale" => ScaleSuite.Run(rows, iterations, resultsPath),
             _ => throw new InvalidOperationException($"Unknown suite: {suite}")
-        };
+        });
     }
     catch (Exception exception)
     {
         Console.Error.WriteLine($"FAIL {suite}: {exception}");
+        TestReport.Failed($"{suite} suite", exception);
         result = 1;
     }
     finally
@@ -140,5 +154,6 @@ foreach (string suite in available.Where(selected.Contains))
     if (result != 0) failed++;
     Console.WriteLine($"{suite}: {(result == 0 ? "PASS" : "FAIL")}");
 }
+TestReport.PrintSummary();
 Console.WriteLine($"Suites: {selected.Count - failed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

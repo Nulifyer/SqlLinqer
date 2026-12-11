@@ -19,8 +19,9 @@ internal static class RegressionSuite
         int passed = 0, failed = 0;
         void Test(string name, Action run)
         {
+            if (!TestReport.Selected(name)) return;
             try { run(); passed++; Console.WriteLine("PASS " + name); }
-            catch (Exception error) { failed++; Console.Error.WriteLine("FAIL " + name + ": " + error); }
+            catch (Exception error) { failed++; TestReport.Failed(name, error); Console.Error.WriteLine("FAIL " + name + ": " + error); }
         }
         void Expect(bool condition, string message) { if (!condition) throw new Exception(message); }
         void Contains(string text, string expected) => Expect(text.Contains(expected), $"Expected '{expected}' in {text}");
