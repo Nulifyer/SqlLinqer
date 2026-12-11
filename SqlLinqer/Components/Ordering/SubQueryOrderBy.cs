@@ -47,10 +47,7 @@ namespace SqlLinqer.Components.Ordering
             sub_query.IsCompilationCopy = query.IsCompilationCopy;
             sub_query.AddTableAsRoot();
             // setup joins
-            var joins = Relationship.GetReversedJoins()
-                .Where(x => x.Child.IsSameOrAlsoUnderSameParent(sub_query.Table));
-            sub_query.Joins.AddJoinsDirect(joins);
-            sub_query.RootWhere.AddComponent(Relationship.ParentTableJoin.Condition);
+            Relationship.CorrelateChildQuery(sub_query);
             // select aggregate column
             sub_query.Selects.AddStatement(new SelectFuncStatement(func, "__sqlinqer_order_value", Column));
             // render and build order by

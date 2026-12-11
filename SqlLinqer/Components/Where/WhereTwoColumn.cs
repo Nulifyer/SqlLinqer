@@ -41,11 +41,8 @@ namespace SqlLinqer.Components.Where
             if (query?.Withs == null)
                 return this;
 
-            var col_path = Left.GetPath(query.Table);
-            var rel_many_left = query.Table.FindFirstManyRelationshipFromPath(col_path);
-
-            col_path = Right.GetPath(query.Table);
-            var rel_many_right = query.Table.FindFirstManyRelationshipFromPath(col_path);
+            var rel_many_left = query.Table.FindFirstManyRelationshipTo(Left);
+            var rel_many_right = query.Table.FindFirstManyRelationshipTo(Right);
 
             if (rel_many_left == null && rel_many_right == null)
                 return this;
@@ -89,7 +86,7 @@ namespace SqlLinqer.Components.Where
                 where_with = new WhereWithJoinBack(query, left_IsSameOrChildOf ? rel_many_left : rel_many_right, inverted);
             }
 
-            where_with.SubQuery.RootWhere.AddComponent(this);
+            where_with.AddPredicate(this, Left, Right);
             return where_with;
         }
         /// <inheritdoc/>

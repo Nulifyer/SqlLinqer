@@ -66,11 +66,13 @@ internal static class ComplexRelationshipChecks
             $"CREATE TABLE {T("complex_regions")} ({Q("Id")} INTEGER PRIMARY KEY, {Q("Name")} VARCHAR(40));" +
             $"CREATE TABLE {T("complex_items")} ({Q("Id")} INTEGER PRIMARY KEY, {Q("RootId")} INTEGER, {Q("PersonId")} INTEGER, {Q("Name")} VARCHAR(40));" +
             $"CREATE TABLE {T("complex_memberships")} ({Q("RootId")} INTEGER, {Q("PersonId")} INTEGER);" +
+            $"CREATE TABLE {T("complex_peer_links")} ({Q("FromId")} INTEGER, {Q("ToId")} INTEGER);" +
             $"INSERT INTO {T("complex_roots")} VALUES (1,'same',1,2),(2,'same',2,1),(3,'other',NULL,NULL);" +
             $"INSERT INTO {T("complex_people")} VALUES (1,'Alice',2,1),(2,'Bob',3,2),(3,'Carl',NULL,NULL),(4,'Dave',1,1);" +
             $"INSERT INTO {T("complex_regions")} VALUES (1,'North'),(2,'South');" +
             $"INSERT INTO {T("complex_items")} VALUES (1,1,1,'first'),(2,1,2,'second'),(3,2,1,'third');" +
-            $"INSERT INTO {T("complex_memberships")} VALUES (1,1),(1,2),(2,2);");
+            $"INSERT INTO {T("complex_memberships")} VALUES (1,1),(1,2),(2,2);" +
+            $"INSERT INTO {T("complex_peer_links")} VALUES (1,2),(3,1),(1,1);");
         try
         {
             AdvancedProjectionChecks.Run(connector, test);
@@ -156,6 +158,19 @@ internal static class ComplexRelationshipChecks
                     var response = filtered.ExecuteWithTotalCount(connector);
                     Check(Result(response).Single().Id == 1 && response.TotalResults == 1, "Nested many-to-many count differs");
                 });
+                test($"complex relationships: bidirectional many-to-many reads both key directions, {mode}", () =>
+                {
+                    // Excluding the parent row makes the child join reference the parent table.
+                    var query = new SelectQuery<Person>(schema).SelectRootColumns().Select(x => x.Peers).OrderBy(x => x.Id, SqlDir.ASC);
+                    var rows = Read(query, connector, mode);
+                    Check(rows[0].Peers.Select(x => x.Id).Order().SequenceEqual(new[] { 2, 3 }), "Bidirectional mapping lost a direction or included itself");
+                    Check(rows[1].Peers.Single().Id == 1 && rows[2].Peers.Single().Id == 1 && rows[3].Peers.Count == 0,
+                        "Reverse or empty bidirectional relationships differ");
+                    var linked = new SelectQuery<Person>(schema).SelectRootColumns().Where(x => x.Peers.First().Name, "Alice", SqlOp.EQ).OrderBy(x => x.Id, SqlDir.ASC);
+                    Check(Read(linked, connector, mode).Select(x => x.Id).SequenceEqual(new[] { 2, 3 }), "Bidirectional filter lost a direction or matched the parent's self-link");
+                    var unlinked = new SelectQuery<Person>(schema).SelectRootColumns().Where(x => x.Peers.First().Name, "Alice", SqlOp.NOT).OrderBy(x => x.Id, SqlDir.ASC);
+                    Check(Read(unlinked, connector, mode).Select(x => x.Id).SequenceEqual(new[] { 1, 4 }), "Inverted bidirectional filter differs");
+                });
                 test($"BuildQuery relationships: deep object combined with grouped concat, {mode}", () =>
                 {
                     var query = new SelectQueryInitializer<Root>(schema).BuildQuery(q => new
@@ -224,7 +239,7 @@ internal static class ComplexRelationshipChecks
                 });
             }
         }
-        finally { Sql($"DROP TABLE {T("complex_memberships")}; DROP TABLE {T("complex_items")}; DROP TABLE {T("complex_roots")}; DROP TABLE {T("complex_people")}; DROP TABLE {T("complex_regions")};"); }
+        finally { Sql($"DROP TABLE {T("complex_peer_links")}; DROP TABLE {T("complex_memberships")}; DROP TABLE {T("complex_items")}; DROP TABLE {T("complex_roots")}; DROP TABLE {T("complex_people")}; DROP TABLE {T("complex_regions")};"); }
     }
 
     internal static List<T> Read<T>(IQueryExecutable<List<T>> query, BaseConnector connector, string mode)
@@ -264,6 +279,7 @@ internal static class ComplexRelationshipChecks
         [SqlOneToOne(nameof(ManagerId))] public Person Manager { get; set; }
         [SqlOneToOne(nameof(RegionId))] public Region Region { get; set; }
         [SqlOneToMany(nameof(ManagerId))] public List<Person> Reports { get; set; }
+        [SqlBiDirectionalManyToMany("complex_peer_links", "FromId", "ToId")] public List<Person> Peers { get; set; }
     }
     [SqlTable("complex_regions")]
     internal sealed class Region { [SqlPrimaryKey] public string Id { get; set; } public string Name { get; set; } }

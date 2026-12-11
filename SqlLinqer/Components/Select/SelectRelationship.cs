@@ -33,10 +33,7 @@ namespace SqlLinqer.Components.Select
             if (Relationship.Type == RelationshipType.OneToOne)
                 SubQuery.PagingControls.SetTop(1);
 
-            var joins = Relationship.GetReversedJoins()
-                .Where(x => x.Child.IsSameOrAlsoUnderSameParent(SubQuery.Table));
-            SubQuery.Joins.AddJoinsDirect(joins);
-            SubQuery.RootWhere.AddComponent(Relationship.ParentTableJoin.Condition);
+            Relationship.CorrelateChildQuery(SubQuery);
         }
 
         /// <inheritdoc/>

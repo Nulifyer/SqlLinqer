@@ -72,6 +72,25 @@ It includes `RawSqlProviderChecks`, `SessionConnectionProviderChecks`, `UpsertPr
 Each check creates and drops its own table. The matching `*RegressionTests` files check rendered SQL for every dialect without a database.
 The SQL Server live checks run only with `--live` or `--require-live`.
 
+## Relationship matrix
+
+`Regression/RelationshipMatrixChecks.cs` runs through the shared provider checks on every live provider and checks each relationship path against an in-memory model of the same rows.
+The model computes every expected result, so adding a path needs only its expressions and its navigation over the model.
+
+The paths cover:
+
+- One-to-many, many-to-many by table name and by linking type, bidirectional many-to-many, and directed self-referencing many-to-many.
+- Mapped conditions on the parent, the linking row, and the related row, and two-column conditions.
+- Paths that start with a one-to-one, nest two collections, or end in a one-to-one after a collection.
+- Self-referencing models, where the parent and related rows share a table.
+
+Every path is filtered with equality, inequality, `IS NULL`, `IS NOT NULL`, `LIKE`, `NOT LIKE`, `IN`, and `NOT IN`, using every name in the fixture.
+It is also ordered by its smallest and largest related value, and paged with a total count.
+A positive filter matches a parent when any related row matches. A negated filter matches a parent when no related row matches the positive form.
+Databases place a missing sort value first or last, so ordering checks require parents without a value to form one block at either end.
+Direct and nested collections are selected with buffered sync, buffered async, and streamed reads.
+Further checks combine filters with `AND` and `OR`, compare two columns, and page, order, and use `DISTINCT` on a selected bidirectional collection.
+
 ## Relationship stress checks
 
 `Regression/RelationshipStressChecks.cs` runs through the shared SQL JSON contract checks on every live provider.

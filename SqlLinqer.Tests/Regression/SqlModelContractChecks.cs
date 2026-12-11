@@ -33,6 +33,7 @@ internal static class SqlModelContractChecks
         ValueConversionProviderChecks.Run(connector, test);
         ComplexRelationshipChecks.Run(connector, test);
         RelationshipStressChecks.Run(connector, test);
+        RelationshipMatrixChecks.Run(connector, test);
         string Q(string value) => value.DbWrap(connector.DbFlavor);
         string TableName(string value) => string.IsNullOrEmpty(connector.Options.DefaultSchema) ? Q(value)
             : Q(connector.Options.DefaultSchema) + "." + Q(value);

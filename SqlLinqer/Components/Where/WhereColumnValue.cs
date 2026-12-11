@@ -57,9 +57,7 @@ namespace SqlLinqer.Components.Where
             if (query == null || query.Withs == null)
                 return this;
 
-            var col_path = Column.GetPath(query.Table);
-            var rel_path = col_path.ToArray().Reverse().Skip(1).Reverse();
-            var rel_many = query.Table.FindFirstManyRelationshipFromPath(rel_path);
+            var rel_many = query.Table.FindFirstManyRelationshipTo(Column);
             if (rel_many != null)
             {
                 bool inverted;
@@ -78,7 +76,7 @@ namespace SqlLinqer.Components.Where
                 }
 
                 var where_with = new WhereWithJoinBack(query, rel_many, inverted);
-                where_with.SubQuery.RootWhere.AddComponent(this);
+                where_with.AddPredicate(this, Column);
                 return where_with;
             }
             else if (Value != null && typeof(IEnumerable).IsAssignableFrom(Value.GetType()) && Value.GetType() != typeof(string) && !(Value is byte[]))

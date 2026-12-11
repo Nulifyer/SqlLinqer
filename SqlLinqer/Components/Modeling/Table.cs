@@ -198,6 +198,19 @@ namespace SqlLinqer.Components.Modeling
         }
 
         /// <summary>
+        /// Returns the first one-to-many or many-to-many relationship on the path from this table
+        /// to the column's table, or null. A column outside this table's relationship tree, such as
+        /// a correlated parent column in a subquery, is not reached through a path from it.
+        /// </summary>
+        internal Relationship FindFirstManyRelationshipTo(Column column)
+        {
+            if (column.Table.UUID != UUID && !column.Table.IsChildOf(this))
+                return null;
+            var path = column.Table.GetPath(this);
+            return FindFirstManyRelationshipFromPath(path);
+        }
+
+        /// <summary>
         /// Returns the path of this model
         /// </summary>
         /// <param name="root">The root table to stop at</param>

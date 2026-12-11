@@ -78,6 +78,33 @@ namespace SqlLinqer.Components.Joins
             return reversed_joins;
         }
 
+        /// <summary>
+        /// Joins a subquery rooted at the child table back to the parent row it belongs to.
+        /// A join predicate naming the parent table moves to the WHERE clause with the parent
+        /// correlation: an outer join's ON clause cannot reference a correlated parent on DuckDB,
+        /// and the correlation already rejects rows whose linking join did not match.
+        /// </summary>
+        internal void CorrelateChildQuery(Queries.Core.SelectQuery sub_query)
+        {
+            var joins = GetReversedJoins()
+                .Where(x => x.Child.IsSameOrAlsoUnderSameParent(sub_query.Table))
+                .ToList();
+            foreach (var join in joins)
+            {
+                var components = join.Condition.GetAll().ToList();
+                var correlated = components
+                    .Where(x => x.GetColumnReferences().Any(c => c.Table.UUID == ParentTable.UUID))
+                    .ToList();
+                // A join keeps at least one condition of its own, or it would render without ON.
+                if (correlated.Count == 0 || correlated.Count == components.Count) continue;
+                join.Condition.Clear();
+                join.Condition.AddComponents(components.Except(correlated));
+                sub_query.RootWhere.AddComponents(correlated);
+            }
+            sub_query.Joins.AddJoinsDirect(joins);
+            sub_query.RootWhere.AddComponent(ParentTableJoin.Condition);
+        }
+
         /// <summary>Renders this component for the selected database dialect.</summary>
         public void Render(JoinQuery query, ParameterCollection parameters, DbFlavor flavor, StringBuilder builder)
         {

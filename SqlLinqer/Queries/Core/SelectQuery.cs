@@ -262,6 +262,9 @@ namespace SqlLinqer.Queries.Core
                 : null;
             if (rel_many != null)
             {
+                // The sorting subquery correlates to the collection's parent, which a one-to-one
+                // path can place outside the root table.
+                Joins.AddTable(rel_many.ParentTable);
                 OrderBys.AddStatement(new SubQueryOrderBy(rel_many, column, dir));
             }
             else
