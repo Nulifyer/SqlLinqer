@@ -104,6 +104,11 @@ MYSQL_USER=sqllinqer
 MYSQL_PASSWORD=$database_password
 MYSQL_ROOT_PASSWORD=$database_password
 ENV
+# The schema checks create and drop their own sqllinqer_* databases, which are MySQL's schemas.
+cat > "$task_work/mysql-init.sql" <<'SQL'
+GRANT ALL PRIVILEGES ON `sqllinqer\_%`.* TO 'sqllinqer'@'%';
+SQL
+chmod 644 "$task_work/mysql-init.sql"
 cat > "$task_work/sqlserver.env" <<ENV
 ACCEPT_EULA=Y
 MSSQL_SA_PASSWORD=$database_password
@@ -124,6 +129,7 @@ fi
     "${postgres_network[@]}" "${SQLLINQER_POSTGRES_IMAGE:-docker.io/library/postgres:18-alpine}" >/dev/null
 "${engine[@]}" run --detach --cidfile "$task_work/mysql.cid" --name "$run_id-mysql" \
     --label io.sqllinqer.integration="$run_id" --env-file "$task_work/mysql.env" \
+    --volume "$task_work/mysql-init.sql:/docker-entrypoint-initdb.d/schemas.sql:ro" \
     "${mysql_network[@]}" "${SQLLINQER_MYSQL_IMAGE:-docker.io/library/mysql:8.4}" >/dev/null
 "${engine[@]}" run --detach --cidfile "$task_work/sqlserver.cid" --name "$run_id-sqlserver" \
     --label io.sqllinqer.integration="$run_id" --env-file "$task_work/sqlserver.env" \

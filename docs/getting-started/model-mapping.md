@@ -209,6 +209,23 @@ public class UserPermission : SqlLinqerObject<UserPermission>
 }
 ```
 
+## Schemas
+
+A query's schema argument applies to every table whose model does not name a schema, including related and linking tables.
+A model with `[SqlTable(name, schema)]` stays in that schema, whatever the query's schema is.
+A linking table named in the attribute can also name its schema: `[SqlManyToMany("shared", "UserPermissions", "user_id", "permission_id")]`.
+
+This lets one model serve a schema per tenant or environment. A query for one tenant reads only that tenant's tables, plus the tables mapped to a fixed schema:
+
+```csharp
+var tenantUsers = new SelectQuery<User>(tenantSchema)
+    .SelectRootColumns()
+    .Select(x => x.Permissions)
+    .Execute(connector);
+```
+
+On MySQL, a schema is a database.
+
 ## Control automatic operations
 
 `SelectAuto`, `InsertAuto`, and `UpdateAuto` use the model's automatic-operation attributes.

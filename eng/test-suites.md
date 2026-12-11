@@ -109,6 +109,23 @@ Parents without a value must sort first ascending and last descending on every d
 Direct and nested collections are selected with buffered sync, buffered async, and streamed reads.
 Further checks combine filters with `AND` and `OR`, compare two columns, and page, order, and use `DISTINCT` on a selected bidirectional collection.
 
+## Schema checks
+
+`Regression/SchemaRelationshipChecks.cs` runs through the shared SQL JSON contract checks on every provider and in both SQLite configurations.
+Two tenant schemas hold the same tables, with the same person IDs and different names. Both tenants also use tables in the fixed schema `sqllinqer_shared`.
+Each tenant is selected, filtered, ordered, paged, updated, and deleted through every relationship kind. The checks cover:
+
+- A linking table in the query's schema, and one with an explicit schema.
+- A child model and a typed linking model mapped to the fixed schema.
+- Paths that cross from one schema to the other.
+
+A tenant must read only its own rows and the fixed schema's rows, and its writes must leave the other tenant unchanged.
+The tenant schemas get unique names and are always removed.
+Attributes need a constant schema name, so `sqllinqer_shared` is created only when it does not exist and removed only by the run that created it.
+If an earlier run left it, the check fails until you remove it.
+SQLite attaches each schema to the check's connection. On MySQL each schema is a database, so the container runner grants the test user rights on `sqllinqer_%` databases.
+Against your own servers, the test user needs permission to create and drop those schemas.
+
 ## Relationship stress checks
 
 `Regression/RelationshipStressChecks.cs` runs through the shared SQL JSON contract checks on every live provider.

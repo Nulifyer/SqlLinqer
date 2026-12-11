@@ -274,7 +274,9 @@ internal static class LiveSuite
 
     private static void ScopedSuite(SqlConnection connection, string connectionString, Action<string, Action> live, DbFlavor flavor)
     {
-        // Only this generated schema is ever created, queried or removed by the DDL suite.
+        // The DDL suite creates, queries and removes only this generated schema. The shared schema
+        // checks add their own generated tenant schemas and sqllinqer_shared, created only when
+        // absent, and remove all of them.
         string schema = "SqlLinqerAzure_" + Guid.NewGuid().ToString("N");
         bool created = false;
         Console.WriteLine("Live test schema: " + schema);
