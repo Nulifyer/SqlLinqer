@@ -209,6 +209,28 @@ public class UserPermission : SqlLinqerObject<UserPermission>
 }
 ```
 
+## Links in either direction
+
+Use `SqlBiDirectionalManyToMany` when a link row connects two rows of the same kind and its column order carries no meaning, such as a friendship:
+
+```csharp
+[SqlTable("people")]
+public class Person
+{
+    [SqlPrimaryKey] public int Id { get; set; }
+    public string Name { get; set; }
+
+    [SqlBiDirectionalManyToMany("friendships", "FromId", "ToId"), SqlAutoSelectExclude]
+    public List<Person> Friends { get; set; }
+}
+```
+
+One link row makes each person a friend of the other. The row `(Bob, Alice)` gives Bob the friend Alice and Alice the friend Bob, whichever column holds each person.
+
+Each link row produces one related row. If the table also holds `(Alice, Bob)`, Alice lists Bob twice and Bob lists Alice twice, matching the data. Store each pair once to list each friend once. Filters only test whether a match exists, so duplicate rows do not change which people a filter returns.
+
+A row that links a person to themself does not make them their own friend. Use `SqlManyToMany` when the column order matters, such as follower and followed.
+
 ## Schemas
 
 A query's schema argument applies to every table whose model does not name a schema, including related and linking tables.
