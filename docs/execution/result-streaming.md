@@ -2,7 +2,7 @@
 
 # Process large results with streaming
 
-Experimental `ExecuteAsyncStream()` lets you process selected rows without loading the complete result list first.
+`ExecuteAsyncStream()` lets you process selected rows without loading the complete result list first.
 It supports typed selects and aggregate projections, including their selected relationships.
 [Hand-written SQL](../queries/raw-sql.md#stream-rows) has the same terminal for flat rows.
 Use `Execute()` or `ExecuteAsync()` when you want a complete list in a response object.
@@ -106,4 +106,4 @@ A timeout can therefore occur while slow application code holds the stream open.
 See [execution and cancellation](sync-and-async.md#cancellation-and-errors) for timeout settings.
 
 Streaming currently covers selects and aggregate projections.
-Stored-procedure result sets, write results, and synchronous enumeration are not supported by this experimental method.
+Stored-procedure result sets, write results, and synchronous enumeration are not supported.

@@ -48,7 +48,7 @@ The number and size of children, indexes, selected columns, and database query p
 One command is useful information about the execution strategy, not a performance guarantee.
 
 Buffered execution returns a complete list.
-Experimental [async streaming](execution/result-streaming.md) yields complete root models and their selected children.
+[Async streaming](execution/result-streaming.md) yields complete root models and their selected children.
 A large collection inside one root still needs memory, and database sorting and aggregation may delay the first result.
 
 ## Adopt it for one query

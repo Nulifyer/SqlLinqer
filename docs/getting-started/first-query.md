@@ -208,7 +208,7 @@ if (asynchronous.State != ResponseState.Valid)
     throw asynchronous.Error;
 ```
 
-For large reads, experimental `ExecuteAsyncStream()` lets you process each model as it arrives:
+For large reads, `ExecuteAsyncStream()` lets you process each model as it arrives:
 
 ```csharp
 await foreach (var user in query.ExecuteAsyncStream())

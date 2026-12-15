@@ -38,4 +38,4 @@ Try the [runnable minimal API](../samples/SqlLinqer.MinimalApi/README.md) for co
 - [Read responses and handle errors](execution/responses-and-errors.md), including totals, affected rows, and generated IDs.
 - [Observe queries with logs and tracing](execution/diagnostics.md), including runtime levels, streaming lifetimes and optional SQL details.
 - [Choose result property types](execution/value-conversions.md) for numbers, dates, nulls, and other database values.
-- [Process large results with streaming](execution/result-streaming.md), an experimental alternative to loading a complete list.
+- [Process large results with streaming](execution/result-streaming.md) instead of loading a complete list.

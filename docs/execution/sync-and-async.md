@@ -19,7 +19,7 @@ var users = response.Result;
 ```
 
 Import `SqlLinqer` for response states and `System.Threading` for cancellation tokens.
-For large reads, experimental [result streaming](result-streaming.md) lets you process rows without loading the complete list.
+For large reads, [result streaming](result-streaming.md) lets you process rows without loading the complete list.
 
 ## Choose an execution method
 
