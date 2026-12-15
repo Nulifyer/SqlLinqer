@@ -6,7 +6,7 @@ Run this executable from the repository root with the .NET 10 SDK:
 dotnet run --project SqlLinqer.Tests -- --suite sqlite
 ```
 
-It creates a temporary file database and a named shared-memory database, exercises both through `ConnectionFactoryConnector`, and deletes its file afterward. No database server or cloud account is required. The project references `Microsoft.Data.Sqlite` 10.0.13. The suite runs against SQLite 3.53.3 and the minimum SQLite 3.38.0, with .NET 10.0.13. The executable prints the provider and runtime versions on each run.
+It creates a temporary file database and a named shared-memory database, exercises both through `ConnectionFactoryConnector`, and deletes its file afterward. No database server or cloud account is required. The project references `Microsoft.Data.Sqlite` 10.0.16. The suite runs against SQLite 3.54.0 and the minimum SQLite 3.38.0, with .NET 10. The executable prints the provider and runtime versions on each run.
 
 The core library remains `netstandard2.0` and has no SQLite provider dependency. Applications must reference their own provider package. This implementation requires SQLite 3.38 or newer with JSON enabled. SQLite builds can omit JSON, so check the runtime you deploy. See [SQLite JSON support](https://www.sqlite.org/json1.html#compiling_in_json_support).
 
