@@ -34,6 +34,16 @@ Use `-- --suite regression`, `sqlite`, `duckdb`, `sql-server`, or `integration` 
 Pass the same options to the container runner after `--`, for example `bash TestDBs/test-containers.sh -- --filter "relationship matrix"`.
 The two compatibility test programs require the employee database described in their connection settings.
 
+## Package vulnerabilities
+
+```sh
+bash eng/audit-packages.sh
+```
+
+The script restores every project and fails when a direct or transitive package has a known vulnerability of any severity. It also fails when NuGet cannot read the vulnerability data.
+CI runs it before the builds, so a new advisory can fail a pull request that changed no package.
+Update the package that brings in the vulnerable one. If no fixed version of that package exists, reference a fixed version of the vulnerable package directly.
+
 ## Adoption integrations and sample
 
 ```sh

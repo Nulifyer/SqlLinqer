@@ -90,7 +90,7 @@ The GitHub prerelease setting must match the presence of a prerelease suffix.
 
 ## Checks and retries
 
-The reusable validation workflow must pass before packaging. It builds both compatibility programs, checks formatting, runs local suites and runner checks, and validates SQLite 3.38.
+The reusable validation workflow must pass before packaging. It [fails on packages with known vulnerabilities](build-and-test.md#package-vulnerabilities), builds both compatibility programs, checks formatting, runs local suites and runner checks, and validates SQLite 3.38.
 A separate job runs every suite against disposable PostgreSQL, MySQL, and SQL Server databases. Actual Azure SQL validation remains optional.
 The same workflow runs for pull requests and pushes to master.
 Library builds treat missing or invalid public XML documentation as errors. The NuGet package includes the XML file for C# editor tooltips.
