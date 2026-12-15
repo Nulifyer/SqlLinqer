@@ -198,7 +198,7 @@ var replaceDomainQuery = User.BeginUpdate(connector)
 ```
 
 A custom operation works unchanged in an [insert conflict update](insert.md#update-a-row-that-already-exists).
-An operation written for 3.0.0 overrides `Render` and returns `column = expression`. Rename the method to `RenderValue`, remove its `query` parameter, and return only the expression.
+To convert an operation written for 3.0.0, see the [upgrade guide](../getting-started/upgrade-to-4.md#custom-update-operations).
 
 ## Execute an update
 

@@ -16,6 +16,8 @@ Start with [choosing SqlLinqer](choosing-sqllinqer.md) to understand the query s
 3. [Map your models](getting-started/model-mapping.md) to tables, keys, columns, and relationships.
 4. [Select rows](queries/select.md) and [check the response](execution/responses-and-errors.md).
 
+To move an application from 3.0.0, follow the [4.0.0 upgrade guide](getting-started/upgrade-to-4.md).
+
 Try the [runnable minimal API](../samples/SqlLinqer.MinimalApi/README.md) for connector-based queries, DI, response helpers, and HTTP endpoints.
 
 ## Queries
